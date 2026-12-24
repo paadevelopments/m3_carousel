@@ -50,3 +50,9 @@
 ## 2.1.5
 * Updated Flutter version to 3.47.0 and raised environment constraints to Dart `^3.13.0` and Flutter `>=3.47.0`.
 * Added `material_ui` 1.7.0 dependency.
+
+## 2.1.6
+* Updated `material_ui` to 1.14.0, `motor` to 2.0.0 and `flutter_lints` to 6.0.0.
+* Item and "Show all" container transforms now cross-fade the origin content, and hide the origin while open.
+* Items with a `transform` now open immediately on tap instead of after the tap pulse.
+* Added an optional `originBoundary` to `M3CarouselContainerTransform.show`.

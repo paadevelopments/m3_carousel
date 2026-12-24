@@ -1,6 +1,6 @@
 name: m3_carousel
 description: A flutter implementation of the Material Design 3 carousel (https://m3.material.io/components/carousel/overview).
-version: 2.1.5
+version: 2.1.6
 homepage: https://github.com/paadevelopments/m3_carousel
 
 topics:
@@ -15,15 +15,15 @@ environment:
 
 dependencies:
   collection: ^1.19.1
-  material_ui: ^1.7.0
-  motor: ^1.1.0
+  material_ui: ^1.14.0
+  motor: ^2.0.0
   flutter:
     sdk: flutter
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
 

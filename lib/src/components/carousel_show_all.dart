@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/foundations.dart';
@@ -67,7 +68,7 @@ class M3CarouselShowAll extends StatelessWidget {
 
 /// One row of [M3CarouselShowAll]. When [transform] is set, tapping the row
 /// morphs it into that full-screen destination.
-class _ShowAllRow extends StatelessWidget {
+class _ShowAllRow extends StatefulWidget {
   const _ShowAllRow({
     required this.headline,
     required this.leading,
@@ -80,27 +81,55 @@ class _ShowAllRow extends StatelessWidget {
   final Widget? transform;
   final VoidCallback? onTap;
 
-  void _open(BuildContext context, Widget destination) {
+  @override
+  State<_ShowAllRow> createState() => _ShowAllRowState();
+}
+
+class _ShowAllRowState extends State<_ShowAllRow> {
+  /// Row content snapshotted by the container transform.
+  final GlobalKey _contentKey = GlobalKey();
+
+  /// Row hidden while its container transform is open.
+  bool _transformOpen = false;
+
+  void _open(Widget destination) {
     final RenderObject? object = context.findRenderObject();
-    if (object is! RenderBox || !object.hasSize) {
+    if (_transformOpen || object is! RenderBox || !object.hasSize) {
       return;
     }
-    M3CarouselContainerTransform.show<void>(
-      context: context,
-      origin: object.localToGlobal(Offset.zero) & object.size,
-      originRadius: 0,
-      originColor: Theme.of(context).colorScheme.surface,
-      builder: (BuildContext context) => destination,
-    );
+    final M3CarouselContainerTransformHandle<void> handle =
+        M3CarouselContainerTransform.show<void>(
+          context: context,
+          origin: object.localToGlobal(Offset.zero) & object.size,
+          originRadius: 0,
+          originColor: Theme.of(context).colorScheme.surface,
+          builder: (BuildContext context) => destination,
+          originBoundary:
+              _contentKey.currentContext?.findRenderObject()
+                  as RenderRepaintBoundary?,
+        );
+    setState(() => _transformOpen = true);
+    handle.future.whenComplete(() {
+      if (mounted) {
+        setState(() => _transformOpen = false);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final Widget? destination = transform;
-    return ListTile(
-      leading: leading,
-      title: Text(headline),
-      onTap: destination != null ? () => _open(context, destination) : onTap,
+    final Widget? destination = widget.transform;
+    // Hidden while the container transform stands in for the row.
+    return Opacity(
+      opacity: _transformOpen ? 0 : 1,
+      child: RepaintBoundary(
+        key: _contentKey,
+        child: ListTile(
+          leading: widget.leading,
+          title: Text(widget.headline),
+          onTap: destination != null ? () => _open(destination) : widget.onTap,
+        ),
+      ),
     );
   }
 }

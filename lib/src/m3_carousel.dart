@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'components/carousel_item.dart';
@@ -165,6 +166,12 @@ class _M3CarouselState extends State<M3Carousel> {
   M3CarouselController? _ownedController;
   final GlobalKey _trackKey = GlobalKey();
 
+  /// Track snapshotted by the "Show all" container transform.
+  final GlobalKey _trackContentKey = GlobalKey();
+
+  /// Track hidden while the "Show all" container transform is open.
+  bool _showAllOpen = false;
+
   M3CarouselController get _controller =>
       widget.controller ?? _ownedController!;
 
@@ -219,6 +226,10 @@ class _M3CarouselState extends State<M3Carousel> {
     super.dispose();
   }
 
+  /// Calls [setState] on behalf of this state's part-file extensions,
+  /// which cannot call the protected member directly.
+  void _rebuild(VoidCallback fn) => setState(fn);
+
   @override
   Widget build(BuildContext context) {
     return Builder(
@@ -258,41 +269,50 @@ class _M3CarouselState extends State<M3Carousel> {
             final Widget track = _gestureLayer(
               KeyedSubtree(
                 key: _trackKey,
-                child: Padding(
-                  padding: container,
-                  child: M3CarouselWrapper(
-                    controller: _controller,
-                    freeScroll: freeScroll,
-                    itemSnapping: freeScroll,
-                    consumeMaxWeight: false,
-                    scrollDirection: _axis,
-                    padding: _itemPadding(theme, reducedMotion),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        widget.childElementBorderRadius ??
-                            theme.radiusFor(widget.type),
+                // Hidden while the "Show all" transform stands in for it.
+                child: Opacity(
+                  opacity: _showAllOpen ? 0 : 1,
+                  child: RepaintBoundary(
+                    key: _trackContentKey,
+                    child: Padding(
+                      padding: container,
+                      child: M3CarouselWrapper(
+                        controller: _controller,
+                        freeScroll: freeScroll,
+                        itemSnapping: freeScroll,
+                        consumeMaxWeight: false,
+                        scrollDirection: _axis,
+                        padding: _itemPadding(theme, reducedMotion),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            widget.childElementBorderRadius ??
+                                theme.radiusFor(widget.type),
+                          ),
+                        ),
+                        onTap: widget.onTap,
+                        onChange: widget.onChange,
+                        haptic: widget.haptic,
+                        flexWeights: varied == null && itemExtent == null
+                            ? layoutWeight
+                            : null,
+                        itemExtent: varied == null ? itemExtent : null,
+                        itemExtents: varied,
+                        leadingInset: _leadingGap(theme),
+                        shrinkExtent:
+                            widget.type == M3CarouselType.uncontained ||
+                                widget.type ==
+                                    M3CarouselType.uncontainedMultiAspect
+                            ? widget.uncontainedShrinkExtent
+                            : 0,
+                        scaleItems:
+                            widget.type == M3CarouselType.uncontained ||
+                            widget.type ==
+                                M3CarouselType.uncontainedMultiAspect,
+                        reducedMotion: reduced,
+                        fixedPulseDelta: widget.fixedPulseDelta,
+                        children: widget.children,
                       ),
                     ),
-                    onTap: widget.onTap,
-                    onChange: widget.onChange,
-                    haptic: widget.haptic,
-                    flexWeights: varied == null && itemExtent == null
-                        ? layoutWeight
-                        : null,
-                    itemExtent: varied == null ? itemExtent : null,
-                    itemExtents: varied,
-                    leadingInset: _leadingGap(theme),
-                    shrinkExtent:
-                        widget.type == M3CarouselType.uncontained ||
-                            widget.type == M3CarouselType.uncontainedMultiAspect
-                        ? widget.uncontainedShrinkExtent
-                        : 0,
-                    scaleItems:
-                        widget.type == M3CarouselType.uncontained ||
-                        widget.type == M3CarouselType.uncontainedMultiAspect,
-                    reducedMotion: reduced,
-                    fixedPulseDelta: widget.fixedPulseDelta,
-                    children: widget.children,
                   ),
                 ),
               ),
