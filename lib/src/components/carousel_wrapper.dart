@@ -182,6 +182,14 @@ class _CarouselWrapperState extends State<M3CarouselWrapper>
   /// Per-index item boxes for pulse measuring.
   final Map<int, RenderBox> _itemBoxes = <int, RenderBox>{};
 
+  /// Per-index content boundaries (no ink layer) for transform snapshots.
+  final Map<int, RenderRepaintBoundary> _itemContentBoundaries =
+      <int, RenderRepaintBoundary>{};
+
+  /// Item hidden while its container transform is open, and that transform.
+  int? _transformHiddenIndex;
+  M3CarouselContainerTransformHandle<void>? _transformHiddenHandle;
+
   /// Viewport box for neighbor visibility checks (no [GlobalKey] — those can
   /// reparent under [Theme] rebuilds and corrupt the weighted sliver).
   RenderBox? _viewportBox;

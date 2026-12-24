@@ -1,5 +1,7 @@
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 
@@ -31,6 +33,43 @@ SpringMotion _cardSpringMotion(M3CarouselSpring spring) =>
       damping: spring.damping,
     );
 
+/// Pixels of the origin content painted inside the morphing container.
+class _CarouselTransformSnapshot {
+  const _CarouselTransformSnapshot(this.image, this.rect);
+
+  final ui.Image image;
+
+  /// Snapshot bounds relative to the origin rect's top-left.
+  final Rect rect;
+}
+
+/// Captures [object] for the cross-fade, or null when it has not painted yet.
+_CarouselTransformSnapshot? _captureOriginSnapshot(
+  BuildContext context,
+  RenderRepaintBoundary? object,
+  Rect origin,
+) {
+  if (object == null ||
+      !object.attached ||
+      !object.hasSize ||
+      object.size.isEmpty) {
+    return null;
+  }
+  // Last painted layer: no wait for a pending repaint (e.g. a tap pulse).
+  // [RenderRepaintBoundary.toImageSync] asserts when a repaint is pending.
+  // ignore: invalid_use_of_protected_member
+  final ContainerLayer? layer = object.layer;
+  if (layer is! OffsetLayer) {
+    return null;
+  }
+  final ui.Image image = layer.toImageSync(
+    Offset.zero & object.size,
+    pixelRatio: MediaQuery.devicePixelRatioOf(context),
+  );
+  final Offset topLeft = object.localToGlobal(Offset.zero) - origin.topLeft;
+  return _CarouselTransformSnapshot(image, topLeft & object.size);
+}
+
 /// Handle for an in-flight card container transform.
 class M3CarouselContainerTransformHandle<T extends Object?> {
   M3CarouselContainerTransformHandle._(this.future, this._close);
@@ -49,6 +88,10 @@ class M3CarouselContainerTransform {
   M3CarouselContainerTransform._();
 
   /// Morphs from [origin] into a full-screen destination built by [builder].
+  ///
+  /// When [originBoundary] is the render object of a [RepaintBoundary] around
+  /// the origin's content, that content cross-fades out as the container grows
+  /// and back in as it returns.
   static M3CarouselContainerTransformHandle<T> show<T extends Object?>({
     required BuildContext context,
     required Rect origin,
@@ -61,6 +104,7 @@ class M3CarouselContainerTransform {
     double contentFadeStart = 0.4,
     double contentVisibleAt = 0.55,
     M3CarouselSpring motion = M3CarouselSpring.expressiveSpatialDefault,
+    RenderRepaintBoundary? originBoundary,
   }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final Color schemeScrim =
@@ -72,6 +116,7 @@ class M3CarouselContainerTransform {
     void Function([T? result])? requestClose;
 
     route = _CarouselContainerTransformPageRoute<T>(
+      snapshot: _captureOriginSnapshot(context, originBoundary, origin),
       origin: origin,
       originRadius: originRadius,
       originColor: originColor,
@@ -131,6 +176,7 @@ class M3CarouselContainerTransformScope extends InheritedWidget {
 
 class _CarouselContainerTransformPageRoute<T> extends PageRoute<T> {
   _CarouselContainerTransformPageRoute({
+    required this.snapshot,
     required this.origin,
     required this.originRadius,
     required this.originColor,
@@ -144,6 +190,7 @@ class _CarouselContainerTransformPageRoute<T> extends PageRoute<T> {
     required this.onCloseReady,
   });
 
+  final _CarouselTransformSnapshot? snapshot;
   final Rect origin;
   final double originRadius;
   final Color originColor;
@@ -184,6 +231,7 @@ class _CarouselContainerTransformPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     return _CarouselContainerTransformHost<T>(
+      snapshot: snapshot,
       origin: origin,
       originRadius: originRadius,
       originColor: originColor,
@@ -211,6 +259,7 @@ class _CarouselContainerTransformPageRoute<T> extends PageRoute<T> {
 
 class _CarouselContainerTransformHost<T> extends StatefulWidget {
   const _CarouselContainerTransformHost({
+    required this.snapshot,
     required this.origin,
     required this.originRadius,
     required this.originColor,
@@ -224,6 +273,7 @@ class _CarouselContainerTransformHost<T> extends StatefulWidget {
     required this.onCloseReady,
   });
 
+  final _CarouselTransformSnapshot? snapshot;
   final Rect origin;
   final double originRadius;
   final Color originColor;
@@ -250,6 +300,9 @@ class _CarouselContainerTransformHostState<T>
   bool _allowPop = false;
   T? _pendingResult;
 
+  /// Built once so spring ticks do not rebuild the destination every frame.
+  late final Widget _destination = Builder(builder: widget.builder);
+
   @override
   void initState() {
     super.initState();
@@ -275,6 +328,7 @@ class _CarouselContainerTransformHostState<T>
   @override
   void dispose() {
     _progress.dispose();
+    widget.snapshot?.image.dispose();
     super.dispose();
   }
 
@@ -353,16 +407,46 @@ class _CarouselContainerTransformHostState<T>
                 borderRadius: BorderRadius.circular(radius),
                 child: ColoredBox(
                   color: fill,
-                  child: !_contentVisible
-                      ? const SizedBox.expand()
-                      : Opacity(
-                          opacity: contentOpacity,
-                          child: Builder(builder: widget.builder),
-                        ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      if (!_contentVisible)
+                        const SizedBox.expand()
+                      else
+                        Opacity(opacity: contentOpacity, child: _destination),
+                      ?_originContent(t),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Origin content cross-fading out as the container grows (in on close).
+  Widget? _originContent(double t) {
+    final _CarouselTransformSnapshot? snapshot = widget.snapshot;
+    final double fadeEnd = widget.contentFadeStart.clamp(0.01, 1.0);
+    if (snapshot == null || t >= fadeEnd) {
+      return null;
+    }
+    final double opacity =
+        1 - Curves.easeOut.transform((t / fadeEnd).clamp(0.0, 1.0));
+    return Positioned(
+      left: snapshot.rect.left,
+      top: snapshot.rect.top,
+      width: snapshot.rect.width,
+      height: snapshot.rect.height,
+      child: IgnorePointer(
+        child: RawImage(
+          image: snapshot.image,
+          width: snapshot.rect.width,
+          height: snapshot.rect.height,
+          fit: BoxFit.fill,
+          opacity: AlwaysStoppedAnimation<double>(opacity),
         ),
       ),
     );

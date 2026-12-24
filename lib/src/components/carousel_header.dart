@@ -10,18 +10,31 @@ extension _CarouselHeader on _M3CarouselState {
     }
     final Rect origin = box.localToGlobal(Offset.zero) & box.size;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    M3CarouselContainerTransform.show<void>(
-      context: context,
-      origin: origin,
-      originRadius: theme.radiusFor(widget.type),
-      originColor: scheme.surface,
-      builder: (BuildContext context) {
-        return M3CarouselShowAll(
-          header: widget.header,
-          children: widget.children,
+    final M3CarouselContainerTransformHandle<void> handle =
+        M3CarouselContainerTransform.show<void>(
+          context: context,
+          origin: origin,
+          originRadius: theme.radiusFor(widget.type),
+          originColor: scheme.surface,
+          builder: (BuildContext context) {
+            return M3CarouselShowAll(
+              header: widget.header,
+              children: widget.children,
+            );
+          },
+          originBoundary:
+              _trackContentKey.currentContext?.findRenderObject()
+                  as RenderRepaintBoundary?,
         );
-      },
-    );
+    _setShowAllOpen(true);
+    handle.future.whenComplete(() => _setShowAllOpen(false));
+  }
+
+  void _setShowAllOpen(bool open) {
+    if (!mounted) {
+      return;
+    }
+    _rebuild(() => _showAllOpen = open);
   }
 
   Widget _header(M3CarouselTheme theme) {

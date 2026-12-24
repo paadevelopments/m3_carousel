@@ -18,7 +18,7 @@ Built on the [`CarouselView`](https://github.com/flutter/flutter/blob/7e87f1f5bb
 In your pubspec.yaml
 ```yaml
 dependencies:
-  m3_carousel: ^2.1.5 # requires Dart => ^3.13.0, Flutter >=3.47.0
+  m3_carousel: ^2.1.6 # requires Dart => ^3.13.0, Flutter >=3.47.0
 ```
 
 ## Migrating to `material_ui`
@@ -27,7 +27,7 @@ As of `2.1.5`, this package imports Material from the
 To migrate your app, add `material_ui` to your pubspec.yaml:
 ```yaml
 dependencies:
-  material_ui: ^1.7.0
+  material_ui: ^1.14.0
 ```
 Then replace your Material imports:
 ```dart

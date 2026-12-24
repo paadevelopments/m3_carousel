@@ -11,13 +11,13 @@ dependencies:
     sdk: flutter
   m3_carousel:
     path: ../
-  cupertino_icons: ^1.0.2
-  material_ui: ^1.7.0
+  cupertino_icons: ^2.0.0
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
